@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接続テスト ②</title>
+<style>
+ body{font-family:sans-serif;padding:24px;line-height:1.8;font-size:16px;max-width:680px;margin:auto}
+ li{margin:6px 0} .ok{color:#188038;font-weight:bold} .ng{color:#c5221f;font-weight:bold} .wait{color:#5f6368}
+ input{font-size:16px;padding:8px;width:100%;box-sizing:border-box}
+ button{font-size:18px;padding:14px 20px;border-radius:8px;border:none;background:#1a73e8;color:#fff;cursor:pointer;margin-top:12px}
+ #result{margin-top:20px;padding:16px;border-radius:8px;background:#f1f3f4;font-weight:bold}
+</style></head>
+<body>
+<h2>接続テスト ②</h2>
+<ol>
+ <li id="c1" class="wait">このページが開ける … 確認中</li>
+ <li id="c2" class="wait">フォルダ選択の機能がある … 確認中</li>
+ <li id="c3" class="wait">Apps Script のタブと通信できる … 確認中</li>
+ <li id="c4" class="wait">Drive のファイルを受け取れる … 下のボタンで確認</li>
+ <li id="c5" class="wait">選んだフォルダの中にフォルダを作って保存できる … 下のボタンで確認</li>
+</ol>
+<p>テストに使うファイル（Drive上の PDF や画像。20MB以下）の URL か ID：</p>
+<input id="fileId" placeholder="https://drive.google.com/file/d/xxxxx/view">
+<button id="go">保存先を選んでテストする</button>
+<div id="result">結果：テスト中</div>
+<script>
+const set = (id, ok, text) => { const e = document.getElementById(id); e.className = ok ? 'ok' : 'ng'; e.textContent = (ok ? '✅ ' : '❌ ') + text; };
+const result = (t) => document.getElementById('result').textContent = '結果：' + t;
+let reqSeq = 0; const pending = {};
+
+function ask(data, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    if (!window.opener) return reject(new Error('Apps Script のタブとつながっていません'));
+    const reqId = ++reqSeq; pending[reqId] = { resolve, reject };
+    window.opener.postMessage(Object.assign({ reqId }, data), '*');
+    setTimeout(() => { if (pending[reqId]) { delete pending[reqId]; reject(new Error('応答がありません（時間切れ）')); } }, timeoutMs);
+  });
+}
+window.addEventListener('message', (ev) => {
+  if (!/\.googleusercontent\.com$/.test(new URL(ev.origin).hostname)) return;
+  const m = ev.data || {}; const p = pending[m.reqId]; if (!p) return; delete pending[m.reqId];
+  m.type === 'error' ? p.reject(new Error(m.error)) : p.resolve(m);
+});
+
+set('c1', true, 'このページが開ける');
+const hasPicker = 'showDirectoryPicker' in window;
+set('c2', hasPicker, hasPicker ? 'フォルダ選択の機能がある' : 'フォルダ選択の機能がない（このブラウザでは不可）');
+
+let connected = false;
+ask({ type: 'ping' }, 15000)
+  .then((r) => { connected = true; set('c3', true, 'Apps Script のタブと通信できる（' + r.email + '）'); })
+  .catch((e) => { set('c3', false, 'Apps Script のタブと通信できない：' + e.message); result('❌ この方法は使えません（③で失敗）'); });
+
+document.getElementById('go').onclick = async () => {
+  const raw = document.getElementById('fileId').value.trim();
+  const m = raw.match(/\/d\/([A-Za-z0-9_-]+)/) || raw.match(/[?&]id=([A-Za-z0-9_-]+)/);
+  const fileId = m ? m[1] : raw;
+  if (!fileId) { alert('テスト用ファイルの URL か ID を入れてください'); return; }
+  let dir;
+  try {
+    dir = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    set('c5', false, 'フォルダを選べない：' + e.name + ' ' + e.message); result('❌ この方法は使えません（⑤で失敗）'); return;
+  }
+  let file;
+  try {
+    const r = await ask({ type: 'getFile', fileId }, 120000);
+    file = r.file; set('c4', true, 'Drive のファイルを受け取れる（' + file.name + '）');
+  } catch (e) { set('c4', false, 'ファイルを受け取れない：' + e.message); result('❌ ④で失敗'); return; }
+  try {
+    const sub = await (await dir.getDirectoryHandle('接続テスト', { create: true })).getDirectoryHandle('サブフォルダ', { create: true });
+    const bin = Uint8Array.from(atob(file.b64), (c) => c.charCodeAt(0));
+    const w = await (await sub.getFileHandle(file.name, { create: true })).createWritable();
+    await w.write(bin); await w.close();
+    set('c5', true, '「接続テスト › サブフォルダ」に保存できた');
+    result(connected ? '✅ すべて成功！この方法で作れます' : '⚠ 保存はできたが③が失敗');
+  } catch (e) { set('c5', false, '保存できない：' + e.name + ' ' + e.message); result('❌ ⑤で失敗'); }
+};
+</script>
+</body>
+</html>
