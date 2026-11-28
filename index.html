@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>保存画面</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<main>
+  <h1 id="title">保存画面</h1>
+
+  <div id="loading" class="card">準備しています…</div>
+  <div id="fatal" class="card error hidden"></div>
+
+  <section id="ready" class="card hidden">
+    <dl class="info">
+      <dt>配布資料</dt><dd id="distName"></dd>
+      <dt>ファイル数</dt><dd id="fileCount"></dd>
+      <dt>保存されるフォルダ</dt><dd id="rootName"></dd>
+    </dl>
+    <ol class="howto">
+      <li>下の<b>「保存先を選んでダウンロード」</b>を押します。</li>
+      <li>保存したい場所を選びます（例：<b>マイファイル › ダウンロード</b>）。<br>
+        <span class="small">選べない場所のときは、その中に「新しいフォルダ」を作って選んでください。</span></li>
+      <li><b>「開く」</b>→ 確認画面で<b>「ファイルの編集を許可」</b>（または「変更を保存」）を押します。</li>
+      <li>終わるまで、<b>このタブも、最初に開いたタブも閉じずに</b>お待ちください。</li>
+    </ol>
+    <button id="btnStart" class="big">保存先を選んでダウンロード</button>
+    <p id="pickMsg" class="small error-text"></p>
+  </section>
+
+  <section id="progress" class="card hidden">
+    <h2 id="progTitle">ダウンロード中…</h2>
+    <div class="bar"><div id="barFill"></div></div>
+    <p id="progText"></p>
+    <p id="progBytes" class="small"></p>
+    <div id="doneBox" class="hidden">
+      <p id="doneText"></p>
+      <button id="btnRetry" class="big hidden">失敗したファイルだけもう一度</button>
+      <button id="btnAgain" class="hidden">別の場所にもう一度保存する</button>
+    </div>
+    <details id="errBox" class="hidden" open>
+      <summary>保存できなかったファイル</summary>
+      <ul id="errList"></ul>
+    </details>
+    <details>
+      <summary>ファイルごとの状況</summary>
+      <ul id="fileList" class="filelist"></ul>
+    </details>
+  </section>
+
+  <p class="foot small">端末内のファイルには、あなたが選んだフォルダ以外アクセスしません。保存後はインターネットなしで開けます。</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
